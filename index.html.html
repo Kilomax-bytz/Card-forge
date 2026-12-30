@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StatBlock & Homebrew Card Forge</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter for UI, Cinzel & Crimson Pro for Cards -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- html2canvas for PNG export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['"Crimson Pro"', 'serif'],
+                        display: ['Cinzel', 'serif'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151e2e',
+                            925: '#0b101b',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom scrollbar for clean studio feel */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+
+        /* Card Theme Variables & Styles */
+        .card-theme-parchment {
+            --card-bg: linear-gradient(145deg, #fdf6e3 0%, #f3e5c0 100%);
+            --card-text: #2c1e16;
+            --card-accent: #7a1c1c;
+            --card-muted: #5c4636;
+            --card-border: #8b5a2b;
+            --card-divider: linear-gradient(90deg, transparent, #7a1c1c, transparent);
+            --card-stat-bg: rgba(139, 90, 43, 0.12);
+        }
+        .card-theme-obsidian {
+            --card-bg: linear-gradient(145deg, #1a1829 0%, #0e0d17 100%);
+            --card-text: #e2e8f0;
+            --card-accent: #c084fc;
+            --card-muted: #94a3b8;
+            --card-border: #6b21a8;
+            --card-divider: linear-gradient(90deg, transparent, #a855f7, transparent);
+            --card-stat-bg: rgba(168, 85, 247, 0.12);
+        }
+        .card-theme-emerald {
+            --card-bg: linear-gradient(145deg, #0d2119 0%, #07140f 100%);
+            --card-text: #ecfdf5;
+            --card-accent: #34d399;
+            --card-muted: #6ee7b7;
+            --card-border: #059669;
+            --card-divider: linear-gradient(90deg, transparent, #10b981, transparent);
+            --card-stat-bg: rgba(16, 185, 129, 0.12);
+        }
+        .card-theme-crimson {
+            --card-bg: linear-gradient(145deg, #260d11 0%, #140507 100%);
+            --card-text: #fef2f2;
+            --card-accent: #f87171;
+            --card-muted: #fca5a5;
+            --card-border: #991b1b;
+            --card-divider: linear-gradient(90deg, transparent, #ef4444, transparent);
+            --card-stat-bg: rgba(239, 68, 68, 0.12);
+        }
+
+        .forge-card {
+            background: var(--card-bg);
+            color: var(--card-text);
+            border: 3px solid var(--card-border);
+            transition: all 0.25s ease;
+        }
+        .forge-card-accent { color: var(--card-accent); }
+        .forge-card-muted { color: var(--card-muted); }
+        .forge-card-divider {
+            height: 2px;
+            background: var(--card-divider);
+            width: 100%;
+        }
+        .forge-stat-box {
+            background: var(--card-stat-bg);
+            border: 1px solid var(--card-border);
+        }
+
+        /* Optional Rarity Glows */
+        .glow-common { box-shadow: 0 10px 30px -5px rgba(148, 163, 184, 0.25); }
+        .glow-uncommon { box-shadow: 0 0 28px rgba(34, 197, 94, 0.45); }
+        .glow-rare { box-shadow: 0 0 28px rgba(59, 130, 246, 0.5); }
+        .glow-very-rare { box-shadow: 0 0 30px rgba(168, 85, 247, 0.55); }
+        .glow-legendary { box-shadow: 0 0 34px rgba(245, 158, 11, 0.6); }
+        .glow-artifact { box-shadow: 0 0 36px rgba(239, 68, 68, 0.65); }
+
+        /* Stat block tapered rule */
+        .tapered-rule {
+            height: 4px;
+            background: linear-gradient(to right, var(--card-accent), transparent);
+            border-radius: 2px;
+        }
+
+        /* Formatted text inside preview */
+        .card-prose b, .card-prose strong {
+            color: var(--card-accent);
+            font-weight: 700;
+        }
+        .card-prose i, .card-prose em {
+            font-style: italic;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen flex flex-col selection:bg-amber-500/30 selection:text-amber-200">
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-slate-900/90 backdrop-blur border-b border-slate-800 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-amber-500 to-orange-700 flex items-center justify-center shadow-lg shadow-amber-900/30">
+                    <i data-lucide="sparkles" class="w-5 h-5 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="font-display font-bold text-lg sm:text-xl tracking-wide text-amber-400 leading-none">Card Forge</h1>
+                    <p class="text-[11px] text-slate-400 hidden sm:block">D&D 5e StatBlock & Homebrew Studio</p>
+                </div>
+            </div>
+
+            <!-- Deck Drawer Button & Quick Actions -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <button onclick="toggleDeckDrawer(true)" class="flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm font-medium transition">
+                    <i data-lucide="layers" class="w-4 h-4 text-amber-400"></i>
+                    <span>Saved Deck</span>
+                    <span id="deck-count-badge" class="bg-amber-500/20 text-amber-300 text-xs px-1.5 py-0.5 rounded-full font-semibold">0</span>
+                </button>
+                <button onclick="showToast('Pro Plan coming soon! Cloud Decks & Custom Fonts will unlock here.')" class="hidden md:flex items-center gap-1.5 px-3 py-2 rounded-lg bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white text-sm font-semibold shadow-md shadow-amber-900/30 transition">
+                    <i data-lucide="crown" class="w-4 h-4"></i>
+                    <span>Go Pro</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Studio Workspace -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        
+        <!-- Card Type Switcher & Preset Bar -->
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6 bg-slate-900/70 p-3 rounded-xl border border-slate-800">
+            <!-- Type Switcher -->
+            <div class="flex flex-wrap gap-1.5 bg-slate-950 p-1 rounded-lg border border-slate-800/80">
+                <button data-type="item" onclick="switchCardType('item')" class="type-btn flex-1 sm:flex-none px-4 py-2 rounded-md text-sm font-semibold transition flex items-center justify-center gap-2 bg-amber-600 text-white shadow">
+                    <i data-lucide="shield" class="w-4 h-4"></i> Magic Item
+                </button>
+                <button data-type="feat" onclick="switchCardType('feat')" class="type-btn flex-1 sm:flex-none px-4 py-2 rounded-md text-sm font-semibold transition flex items-center justify-center gap-2 text-slate-300 hover:bg-slate-800">
+                    <i data-lucide="flame" class="w-4 h-4"></i> Homebrew Feat
+                </button>
+                <button data-type="statblock" onclick="switchCardType('statblock')" class="type-btn flex-1 sm:flex-none px-4 py-2 rounded-md text-sm font-semibold transition flex items-center justify-center gap-2 text-slate-300 hover:bg-slate-800">
+                    <i data-lucide="skull" class="w-4 h-4"></i> Quick Stat Block
+                </button>
+            </div>
+
+            <!-- Preset Loader Buttons -->
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 mr-1">Load Example:</span>
+                <button onclick="loadPreset('bulwark')" class="px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition">🛡️ Bulwark Twin-Shield</button>
+                <button onclick="loadPreset('cleaver')" class="px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition">⚔️ Dragon-Bone Cleaver</button>
+                <button onclick="loadPreset('stalker')" class="px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition">👁️ Void Stalker</button>
+            </div>
+        </div>
+
+        <!-- Split View Grid: Editor (Left) & Live Preview (Right) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            
+            <!-- LEFT: Editor Panel -->
+            <section class="lg:col-span-6 xl:col-span-6 bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl">
+                <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-800">
+                    <h2 class="text-sm font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+                        <i data-lucide="sliders-horizontal" class="w-4 h-4 text-amber-400"></i> Card Editor
+                    </h2>
+                    <button onclick="resetForm()" class="text-xs text-slate-400 hover:text-amber-400 transition flex items-center gap-1">
+                        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Clear Fields
+                    </button>
+                </div>
+
+                <form id="card-form" class="space-y-4" onsubmit="event.preventDefault();">
+                    <!-- Name -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 mb-1">Card Name</label>
+                        <input id="field-name" type="text" placeholder="e.g., Sunblade of Dawn" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-amber-500/50 focus:border-amber-500 transition">
+                    </div>
+
+                    <!-- Rarity / Tier & Category / Tag -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label id="label-rarity" class="block text-xs font-semibold text-slate-400 mb-1">Rarity</label>
+                            <select id="field-rarity" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-amber-500/50 focus:border-amber-500">
+                                <option value="Common">Common</option>
+                                <option value="Uncommon">Uncommon</option>
+                                <option value="Rare" selected>Rare</option>
+                                <option value="Very Rare">Very Rare</option>
+                                <option value="Legendary">Legendary</option>
+                                <option value="Artifact">Artifact</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label id="label-tag" class="block text-xs font-semibold text-slate-400 mb-1">Item Type / Tag</label>
+                            <input id="field-tag" type="text" placeholder="e.g., Weapon (Longsword)" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-amber-500/50 focus:border-amber-500">
+                        </div>
+                    </div>
+
+                    <!-- Cost/CR & Attunement/Prerequisites -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label id="label-cost" class="block text-xs font-semibold text-slate-400 mb-1">Cost / Value</label>
+                            <input id="field-cost" type="text" placeholder="e.g., 4,500 gp" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-amber-500/50 focus:border-amber-500">
+                        </div>
+                        <div>
+                            <label id="label-req" class="block text-xs font-semibold text-slate-400 mb-1">Attunement / Prerequisites</label>
+                            <input id="field-req" type="text" placeholder="e.g., Requires attunement" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-amber-500/50 focus:border-amber-500">
+                        </div>
+                    </div>
+
+                    <!-- Stat Block Specific Fields (Hidden unless type === 'statblock') -->
+                    <div id="statblock-fields" class="hidden space-y-4 p-4 rounded-xl bg-slate-950/70 border border-slate-800">
+                        <div class="grid grid-cols-3 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-semibold text-amber-400/90 mb-1">Armor Class (AC)</label>
+                                <input id="field-ac" type="text" placeholder="15 (natural)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-amber-400/90 mb-1">Hit Points (HP)</label>
+                                <input id="field-hp" type="text" placeholder="68 (8d10+24)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-amber-400/90 mb-1">Speed</label>
+                                <input id="field-speed" type="text" placeholder="30 ft., fly 40 ft." class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-400 mb-2">Ability Scores (STR / DEX / CON / INT / WIS / CHA)</label>
+                            <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                                <div class="text-center">
+                                    <span class="block text-[10px] font-bold text-slate-400 mb-0.5">STR</span>
+                                    <input id="stat-str" type="number" value="14" class="w-full bg-slate-900 border border-slate-700 rounded px-1.5 py-1.5 text-center text-sm text-white focus:border-amber-500 focus:outline-none">
+                                </div>
+                                <div class="text-center">
+                                    <span class="block text-[10px] font-bold text-slate-400 mb-0.5">DEX</span>
+                                    <input id="stat-dex" type="number" value="16" class="w-full bg-slate-900 border border-slate-700 rounded px-1.5 py-1.5 text-center text-sm text-white focus:border-amber-500 focus:outline-none">
+                                </div>
+                                <div class="text-center">
+                                    <span class="block text-[10px] font-bold text-slate-400 mb-0.5">CON</span>
+                                    <input id="stat-con" type="number" value="14" class="w-full bg-slate-900 border border-slate-700 rounded px-1.5 py-1.5 text-center text-sm text-white focus:border-amber-500 focus:outline-none">
+                                </div>
+                                <div class="text-center">
+                                    <span class="block text-[10px] font-bold text-slate-400 mb-0.5">INT</span>
+                                    <input id="stat-int" type="number" value="10" class="w-full bg-slate-900 border border-slate-700 rounded px-1.5 py-1.5 text-center text-sm text-white focus:border-amber-500 focus:outline-none">
+                                </div>
+                                <div class="text-center">
+                                    <span class="block text-[10px] font-bold text-slate-400 mb-0.5">WIS</span>
+                                    <input id="stat-wis" type="number" value="12" class="w-full bg-slate-900 border border-slate-700 rounded px-1.5 py-1.5 text-center text-sm text-white focus:border-amber-500 focus:outline-none">
+                                </div>
+                                <div class="text-center">
+                                    <span class="block text-[10px] font-bold text-slate-400 mb-0.5">CHA</span>
+                                    <input id="stat-cha" type="number" value="8" class="w-full bg-slate-900 border border-slate-700 rounded px-1.5 py-1.5 text-center text-sm text-white focus:border-amber-500 focus:outline-none">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Flavor Quote -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 mb-1">Flavor Quote / Lore (Italicized)</label>
+                        <input id="field-quote" type="text" placeholder="e.g., 'Forged in the dying breath of a star.'" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3.5 py-2.5 text-sm text-white italic focus:outline-none focus:ring-2 focus:ring-amber-500/50 focus:border-amber-500">
+                    </div>
+
+                    <!-- Mechanical Description with Quick Insert Toolbar -->
+                    <div>
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                            <label class="text-xs font-semibold text-slate-400">Mechanical Effect / Actions</label>
+                            <div class="flex flex-wrap items-center gap-1">
+                                <button type="button" onclick="insertTag('**Bold**')" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-200 border border-slate-700" title="Bold text">B</button>
+                                <button type="button" onclick="insertTag('*Italic*')" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[11px] italic text-slate-200 border border-slate-700" title="Italic text">I</button>
+                                <button type="button" onclick="insertTag('🎲 1d6')" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[11px] border border-slate-700" title="Insert dice">🎲</button>
+                                <button type="button" onclick="insertTag('⚔️')" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[11px] border border-slate-700" title="Insert attack">⚔️</button>
+                                <button type="button" onclick="insertTag('🛡️')" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[11px] border border-slate-700" title="Insert shield">🛡️</button>
+                                <button type="button" onclick="insertTag('✨')" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[11px] border border-slate-700" title="Insert magic">✨</button>
+                                <button type="button" onclick="insertTag('\n**Action.** ')" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-amber-300 border border-slate-700">+ Action</button>
+                            </div>
+                        </div>
+                        <textarea id="field-desc" rows="5" placeholder="Describe the item's magic properties, feat benefits, or monster traits & actions. Use **bold** for trait names." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3.5 py-2.5 text-sm text-white leading-relaxed focus:outline-none focus:ring-2 focus:ring-amber-500/50 focus:border-amber-500"></textarea>
+                        <p class="text-[11px] text-slate-500 mt-1">Supports **bold**, *italic*, and line breaks automatically.</p>
+                    </div>
+
+                    <!-- Card Visual Theme & Glow Controls -->
+                    <div class="pt-3 border-t border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-400 mb-1.5">Card Visual Theme</label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button type="button" onclick="setTheme('parchment')" data-theme="parchment" class="theme-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-amber-500 bg-amber-100 text-amber-950 transition">Parchment</button>
+                                <button type="button" onclick="setTheme('obsidian')" data-theme="obsidian" class="theme-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-900 text-purple-300 transition">Obsidian</button>
+                                <button type="button" onclick="setTheme('emerald')" data-theme="emerald" class="theme-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-700 bg-emerald-950 text-emerald-300 transition">Emerald</button>
+                                <button type="button" onclick="setTheme('crimson')" data-theme="crimson" class="theme-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-700 bg-rose-950 text-rose-300 transition">Crimson</button>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-5">
+                            <label for="toggle-glow" class="text-xs font-semibold text-slate-300 cursor-pointer select-none">Rarity Border Glow</label>
+                            <button type="button" id="toggle-glow" role="switch" aria-checked="true" onclick="toggleGlow()" class="relative inline-flex h-6 w-11 items-center rounded-full bg-amber-600 transition-colors focus:outline-none">
+                                <span id="glow-knob" class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform translate-x-6"></span>
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </section>
+
+            <!-- RIGHT: Live Card Preview & Export Toolbar -->
+            <section class="lg:col-span-6 xl:col-span-6 flex flex-col items-center lg:sticky lg:top-24">
+                
+                <!-- Preview Canvas Container (Captured by html2canvas) -->
+                <div class="w-full max-w-[440px] mb-5">
+                    <div id="card-preview" class="forge-card card-theme-parchment glow-rare rounded-2xl p-6 relative overflow-hidden">
+                        
+                        <!-- Decorative corner accents -->
+                        <div class="flex items-start justify-between gap-3 mb-1">
+                            <h2 id="preview-name" class="font-display font-bold text-2xl leading-tight forge-card-accent tracking-wide">Sunblade of Dawn</h2>
+                            <span id="preview-type-icon" class="text-xl flex-shrink-0 opacity-85" title="Card Type">🛡️</span>
+                        </div>
+
+                        <!-- Subtitle / Meta -->
+                        <p id="preview-meta" class="font-serif italic text-sm forge-card-muted mb-2">
+                            Weapon (Longsword) • Rare
+                        </p>
+
+                        <!-- Tapered Divider -->
+                        <div class="tapered-rule my-3"></div>
+
+                        <!-- Key Stats / Attributes Bar -->
+                        <div id="preview-quick-stats" class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-serif font-semibold mb-3">
+                            <span id="preview-cost-wrap">💰 <span id="preview-cost">4,500 gp</span></span>
+                            <span id="preview-req-wrap">✨ <span id="preview-req">Requires attunement</span></span>
+                        </div>
+
+                        <!-- Stat Block Specific Section -->
+                        <div id="preview-statblock-section" class="hidden mb-3">
+                            <div class="grid grid-cols-3 gap-2 text-center font-serif text-xs mb-3">
+                                <div class="forge-stat-box rounded-lg py-1.5 px-2">
+                                    <div class="text-[10px] uppercase tracking-wider font-bold opacity-75">AC</div>
+                                    <div id="preview-ac" class="font-bold text-sm">15</div>
+                                </div>
+                                <div class="forge-stat-box rounded-lg py-1.5 px-2">
+                                    <div class="text-[10px] uppercase tracking-wider font-bold opacity-75">HP</div>
+                                    <div id="preview-hp" class="font-bold text-sm">68</div>
+                                </div>
+                                <div class="forge-stat-box rounded-lg py-1.5 px-2">
+                                    <div class="text-[10px] uppercase tracking-wider font-bold opacity-75">Speed</div>
+                                    <div id="preview-speed" class="font-bold text-sm">30 ft.</div>
+                                </div>
+                            </div>
+
+                            <!-- 6 Ability Scores -->
+                            <div class="grid grid-cols-6 gap-1 text-center font-serif border-y border-current/20 py-2 mb-3">
+                                <div><div class="text-[9px] font-bold opacity-75">STR</div><div id="p-str" class="text-xs font-bold">14 (+2)</div></div>
+                                <div><div class="text-[9px] font-bold opacity-75">DEX</div><div id="p-dex" class="text-xs font-bold">16 (+3)</div></div>
+                                <div><div class="text-[9px] font-bold opacity-75">CON</div><div id="p-con" class="text-xs font-bold">14 (+2)</div></div>
+                                <div><div class="text-[9px] font-bold opacity-75">INT</div><div id="p-int" class="text-xs font-bold">10 (+0)</div></div>
+                                <div><div class="text-[9px] font-bold opacity-75">WIS</div><div id="p-wis" class="text-xs font-bold">12 (+1)</div></div>
+                                <div><div class="text-[9px] font-bold opacity-75">CHA</div><div id="p-cha" class="text-xs font-bold">8 (-1)</div></div>
+                            </div>
+                        </div>
+
+                        <!-- Flavor Quote -->
+                        <blockquote id="preview-quote-wrap" class="font-serif italic text-sm opacity-85 border-l-2 border-current/40 pl-3 mb-3">
+                            “<span id="preview-quote">Forged in the dying breath of a star.</span>”
+                        </blockquote>
+
+                        <!-- Mechanical Description -->
+                        <div id="preview-desc" class="card-prose font-serif text-[15px] leading-relaxed whitespace-pre-wrap mb-4">
+                        </div>
+
+                        <!-- Card Footer Watermark -->
+                        <div class="forge-card-divider my-2"></div>
+                        <div class="flex items-center justify-between text-[10px] font-sans uppercase tracking-widest opacity-60 pt-1">
+                            <span id="preview-footer-type">D&D 5e Magic Item</span>
+                            <span>Built with Card Forge</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Export & Save Action Buttons -->
+                <div class="w-full max-w-[440px] grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <button onclick="saveToDeck()" class="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-sm font-semibold shadow-lg shadow-amber-900/20 transition">
+                        <i data-lucide="bookmark-plus" class="w-4 h-4"></i> Save to Deck
+                    </button>
+                    <button onclick="downloadPNG()" class="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-sm font-semibold transition">
+                        <i data-lucide="download" class="w-4 h-4 text-emerald-400"></i> Save PNG
+                    </button>
+                    <button onclick="copyMarkdown()" class="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-sm font-semibold transition">
+                        <i data-lucide="copy" class="w-4 h-4 text-sky-400"></i> Roll20 Text
+                    </button>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- Subtle Monetization-Ready Footer Banner -->
+    <footer class="mt-auto border-t border-slate-800 bg-slate-900/80 py-5 px-4">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
+            <div class="flex items-center gap-3">
+                <div class="p-2 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-400 hidden sm:block">
+                    <i data-lucide="sparkles" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <p class="text-sm font-semibold text-slate-200">Upgrade to Card Forge Pro for Unlimited Cloud Decks, PDF Export & Custom Fonts</p>
+                    <p class="text-xs text-slate-400">Monetization slot ready — connect Stripe, Gumroad, or Ko-fi to launch your freemium utility.</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-3">
+                <button onclick="showToast('Connect your Stripe/Gumroad link here to accept Pro upgrades!')" class="px-4 py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-bold uppercase tracking-wider transition">
+                    Unlock Pro — $4.99
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Slide-out Saved Deck Drawer -->
+    <div id="deck-overlay" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 hidden opacity-0 transition-opacity duration-200" onclick="toggleDeckDrawer(false)"></div>
+    <aside id="deck-drawer" class="fixed top-0 right-0 h-full w-full max-w-md bg-slate-900 border-l border-slate-800 z-50 transform translate-x-full transition-transform duration-300 flex flex-col shadow-2xl">
+        <div class="p-5 border-b border-slate-800 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <i data-lucide="layers" class="w-5 h-5 text-amber-400"></i>
+                <h3 class="font-display font-bold text-lg text-white">Your Local Deck</h3>
+            </div>
+            <button onclick="toggleDeckDrawer(false)" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+        </div>
+        <div id="deck-list" class="flex-1 overflow-y-auto p-4 space-y-3">
+            <!-- Populated dynamically via JS -->
+        </div>
+        <div class="p-4 border-t border-slate-800 bg-slate-950/60 text-center">
+            <p class="text-[11px] text-slate-400">Saved locally in your browser's storage. Export cards to keep permanent backups.</p>
+        </div>
+    </aside>
+
+    <!-- Toast Notification Container (No alert() used) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <script>
+        // --- State ---
+        let currentType = 'item'; // 'item' | 'feat' | 'statblock'
+        let currentTheme = 'parchment';
+        let isGlowEnabled = true;
+        const STORAGE_KEY = 'card_forge_deck_v1';
+
+        // Presets
+        const PRESETS = {
+            bulwark: {
+                type: 'item',
+                name: 'Bulwark Twin-Shield',
+                rarity: 'Rare',
+                tag: 'Armor (Shield)',
+                cost: '3,200 gp',
+                req: 'Requires attunement',
+                quote: 'Split in desperation, it stands as two unyielding walls.',
+                desc: 'While holding this shield, you have a **+1 bonus to AC**. This bonus is in addition to the shield\'s normal bonus to AC.\n\n**Twin Split (1/Short Rest).** As a bonus action, you can command the shield to float beside an ally within 15 feet for 1 minute, granting them a **+2 bonus to AC** while you retain your +1 bonus.',
+                theme: 'parchment'
+            },
+            cleaver: {
+                type: 'item',
+                name: 'Dragon-Bone Cleaver',
+                rarity: 'Very Rare',
+                tag: 'Weapon (Greataxe)',
+                cost: '12,000 gp',
+                req: 'Requires attunement',
+                quote: 'Even in death, the wyrm hungers for scale and steel.',
+                desc: 'You gain a **+2 bonus to attack and damage rolls** made with this magic weapon. When you hit a dragon or beast with it, the target takes an extra **🎲 2d6 necrotic damage**.\n\n**Searing Roar.** Once per dawn, you can slam the blade into the ground as an action. Each creature within 15 feet must succeed on a **DC 15 Strength saving throw** or be knocked prone.',
+                theme: 'crimson'
+            },
+            stalker: {
+                type: 'statblock',
+                name: 'Void Stalker',
+                rarity: 'Rare',
+                tag: 'Medium Aberration, Neutral Evil',
+                cost: 'CR 5 (1,800 XP)',
+                req: 'Darkvision 120 ft.',
+                ac: '16 (natural)',
+                hp: '78 (12d8 + 24)',
+                speed: '40 ft., climb 30 ft.',
+                str: 16, dex: 19, con: 14, int: 12, wis: 15, cha: 10,
+                quote: 'It does not hide in shadows. It drinks them.',
+                desc: '**Shadow Step.** While in dim light or darkness, the stalker can teleport up to 60 feet as a bonus action.\n\n**Multiattack.** The stalker makes two **Rift Claw** attacks.\n\n**Rift Claw.** *Melee Weapon Attack:* +7 to hit, reach 5 ft., one target. *Hit:* 11 (**🎲 2d6 + 4**) slashing damage plus 7 (**🎲 2d6**) psychic damage.',
+                theme: 'obsidian'
+            }
+        };
+
+        // --- Initialization ---
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            bindInputListeners();
+            loadPreset('bulwark');
+            renderDeck();
+        });
+
+        function bindInputListeners() {
+            const inputs = document.querySelectorAll('#card-form input, #card-form select, #card-form textarea');
+            inputs.forEach(el => {
+                el.addEventListener('input', updatePreview);
+                el.addEventListener('change', updatePreview);
+            });
+        }
+
+        // --- Card Type Switching ---
+        function switchCardType(type) {
+            currentType = type;
+
+            // Update active button styles
+            document.querySelectorAll('.type-btn').forEach(btn => {
+                if (btn.dataset.type === type) {
+                    btn.className = 'type-btn flex-1 sm:flex-none px-4 py-2 rounded-md text-sm font-semibold transition flex items-center justify-center gap-2 bg-amber-600 text-white shadow';
+                } else {
+                    btn.className = 'type-btn flex-1 sm:flex-none px-4 py-2 rounded-md text-sm font-semibold transition flex items-center justify-center gap-2 text-slate-300 hover:bg-slate-800';
+                }
+            });
+
+            // Toggle stat block fields & update contextual labels
+            const statFields = document.getElementById('statblock-fields');
+            const labelRarity = document.getElementById('label-rarity');
+            const labelTag = document.getElementById('label-tag');
+            const labelCost = document.getElementById('label-cost');
+            const labelReq = document.getElementById('label-req');
+
+            if (type === 'statblock') {
+                statFields.classList.remove('hidden');
+                labelRarity.textContent = 'Threat Tier';
+                labelTag.textContent = 'Size, Type & Alignment';
+                labelCost.textContent = 'Challenge Rating (CR)';
+                labelReq.textContent = 'Senses / Languages';
+            } else if (type === 'feat') {
+                statFields.classList.add('hidden');
+                labelRarity.textContent = 'Tier / Power';
+                labelTag.textContent = 'Category / Tag';
+                labelCost.textContent = 'Action Economy';
+                labelReq.textContent = 'Prerequisites';
+            } else {
+                statFields.classList.add('hidden');
+                labelRarity.textContent = 'Rarity';
+                labelTag.textContent = 'Item Type / Tag';
+                labelCost.textContent = 'Cost / Value';
+                labelReq.textContent = 'Attunement / Notes';
+            }
+
+            updatePreview();
+        }
+
+        // --- Load Presets ---
+        function loadPreset(key) {
+            const p = PRESETS[key];
+            if (!p) return;
+
+            switchCardType(p.type);
+            document.getElementById('field-name').value = p.name;
+            document.getElementById('field-rarity').value = p.rarity;
+            document.getElementById('field-tag').value = p.tag;
+            document.getElementById('field-cost').value = p.cost;
+            document.getElementById('field-req').value = p.req;
+            document.getElementById('field-quote').value = p.quote || '';
+            document.getElementById('field-desc').value = p.desc || '';
+
+            if (p.type === 'statblock') {
+                document.getElementById('field-ac').value = p.ac || '12';
+                document.getElementById('field-hp').value = p.hp || '45 (6d8+18)';
+                document.getElementById('field-speed').value = p.speed || '30 ft.';
+                document.getElementById('stat-str').value = p.str ?? 10;
+                document.getElementById('stat-dex').value = p.dex ?? 10;
+                document.getElementById('stat-con').value = p.con ?? 10;
+                document.getElementById('stat-int').value = p.int ?? 10;
+                document.getElementById('stat-wis').value = p.wis ?? 10;
+                document.getElementById('stat-cha').value = p.cha ?? 10;
+            }
+
+            setTheme(p.theme || 'parchment');
+            updatePreview();
+        }
+
+        function resetForm() {
+            document.getElementById('card-form').reset();
+            updatePreview();
+            showToast('Editor fields cleared.');
+        }
+
+        // --- Theme & Glow ---
+        function setTheme(theme) {
+            currentTheme = theme;
+            const card = document.getElementById('card-preview');
+            card.classList.remove('card-theme-parchment', 'card-theme-obsidian', 'card-theme-emerald', 'card-theme-crimson');
+            card.classList.add(`card-theme-${theme}`);
+
+            document.querySelectorAll('.theme-btn').forEach(btn => {
+                if (btn.dataset.theme === theme) {
+                    btn.classList.add('ring-2', 'ring-amber-400', 'scale-[1.02]');
+                } else {
+                    btn.classList.remove('ring-2', 'ring-amber-400', 'scale-[1.02]');
+                }
+            });
+        }
+
+        function toggleGlow() {
+            isGlowEnabled = !isGlowEnabled;
+            const btn = document.getElementById('toggle-glow');
+            const knob = document.getElementById('glow-knob');
+            btn.setAttribute('aria-checked', String(isGlowEnabled));
+            if (isGlowEnabled) {
+                btn.classList.replace('bg-slate-700', 'bg-amber-600');
+                knob.classList.replace('translate-x-1', 'translate-x-6');
+            } else {
+                btn.classList.replace('bg-amber-600', 'bg-slate-700');
+                knob.classList.replace('translate-x-6', 'translate-x-1');
+            }
+            updatePreview();
+        }
+
+        // --- Helper: Quick Insert into Description ---
+        function insertTag(text) {
+            const textarea = document.getElementById('field-desc');
+            const start = textarea.selectionStart;
+            const end = textarea.selectionEnd;
+            const value = textarea.value;
+            textarea.value = value.substring(0, start) + text + value.substring(end);
+            textarea.focus();
+            textarea.selectionStart = textarea.selectionEnd = start + text.length;
+            updatePreview();
+        }
+
+        // --- Helper: Format Ability Mod ---
+        function formatMod(score) {
+            const num = parseInt(score, 10) || 10;
+            const mod = Math.floor((num - 10) / 2);
+            return `${num} (${mod >= 0 ? '+' : ''}${mod})`;
+        }
+
+        // --- Helper: Lightweight Markdown Formatting for Preview ---
+        function escapeHTML(str) {
+            return str.replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            })[m]);
+        }
+
+        function formatCardMarkdown(raw) {
+            let safe = escapeHTML(raw || '');
+            safe = safe.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+            safe = safe.replace(/\*(.*?)\*/g, '<em>$1</em>');
+            return safe;
+        }
+
+        // --- Live Preview Updater ---
+        function updatePreview() {
+            const name = document.getElementById('field-name').value.trim() || 'Untitled Creation';
+            const rarity = document.getElementById('field-rarity').value;
+            const tag = document.getElementById('field-tag').value.trim() || (currentType === 'statblock' ? 'Medium Humanoid' : 'Wondrous Item');
+            const cost = document.getElementById('field-cost').value.trim();
+            const req = document.getElementById('field-req').value.trim();
+            const quote = document.getElementById('field-quote').value.trim();
+            const desc = document.getElementById('field-desc').value;
+
+            document.getElementById('preview-name').textContent = name;
+            document.getElementById('preview-meta').textContent = `${tag} • ${rarity}`;
+
+            // Type Icon & Footer
+            const iconMap = { item: '🛡️', feat: '🔥', statblock: '💀' };
+            const footerMap = { item: 'D&D 5e Magic Item', feat: 'D&D 5e Homebrew Feat', statblock: 'D&D 5e Stat Block' };
+            document.getElementById('preview-type-icon').textContent = iconMap[currentType];
+            document.getElementById('preview-footer-type').textContent = footerMap[currentType];
+
+            // Cost & Attunement/Req
+            const costWrap = document.getElementById('preview-cost-wrap');
+            const reqWrap = document.getElementById('preview-req-wrap');
+            if (cost) {
+                costWrap.classList.remove('hidden');
+                document.getElementById('preview-cost').textContent = cost;
+            } else {
+                costWrap.classList.add('hidden');
+            }
+            if (req) {
+                reqWrap.classList.remove('hidden');
+                document.getElementById('preview-req').textContent = req;
+            } else {
+                reqWrap.classList.add('hidden');
+            }
+
+            // Stat Block Section
+            const sbSection = document.getElementById('preview-statblock-section');
+            if (currentType === 'statblock') {
+                sbSection.classList.remove('hidden');
+                document.getElementById('preview-ac').textContent = document.getElementById('field-ac').value || '10';
+                document.getElementById('preview-hp').textContent = document.getElementById('field-hp').value || '10';
+                document.getElementById('preview-speed').textContent = document.getElementById('field-speed').value || '30 ft.';
+                document.getElementById('p-str').textContent = formatMod(document.getElementById('stat-str').value);
+                document.getElementById('p-dex').textContent = formatMod(document.getElementById('stat-dex').value);
+                document.getElementById('p-con').textContent = formatMod(document.getElementById('stat-con').value);
+                document.getElementById('p-int').textContent = formatMod(document.getElementById('stat-int').value);
+                document.getElementById('p-wis').textContent = formatMod(document.getElementById('stat-wis').value);
+                document.getElementById('p-cha').textContent = formatMod(document.getElementById('stat-cha').value);
+            } else {
+                sbSection.classList.add('hidden');
+            }
+
+            // Quote
+            const quoteWrap = document.getElementById('preview-quote-wrap');
+            if (quote) {
+                quoteWrap.classList.remove('hidden');
+                document.getElementById('preview-quote').textContent = quote;
+            } else {
+                quoteWrap.classList.add('hidden');
+            }
+
+            // Description
+            document.getElementById('preview-desc').innerHTML = formatCardMarkdown(desc) || '<span class="opacity-50 italic">Start typing in the editor to forge your card...</span>';
+
+            // Apply Glow class
+            const card = document.getElementById('card-preview');
+            card.classList.remove('glow-common', 'glow-uncommon', 'glow-rare', 'glow-very-rare', 'glow-legendary', 'glow-artifact');
+            if (isGlowEnabled) {
+                const slug = rarity.toLowerCase().replace(/\s+/g, '-');
+                card.classList.add(`glow-${slug}`);
+            }
+        }
+
+        // --- Gather Current Card Data ---
+        function getCurrentCardData() {
+            return {
+                id: 'card_' + Date.now(),
+                type: currentType,
+                theme: currentTheme,
+                name: document.getElementById('field-name').value.trim() || 'Untitled Creation',
+                rarity: document.getElementById('field-rarity').value,
+                tag: document.getElementById('field-tag').value.trim(),
+                cost: document.getElementById('field-cost').value.trim(),
+                req: document.getElementById('field-req').value.trim(),
+                quote: document.getElementById('field-quote').value.trim(),
+                desc: document.getElementById('field-desc').value,
+                ac: document.getElementById('field-ac').value,
+                hp: document.getElementById('field-hp').value,
+                speed: document.getElementById('field-speed').value,
+                str: document.getElementById('stat-str').value,
+                dex: document.getElementById('stat-dex').value,
+                con: document.getElementById('stat-con').value,
+                int: document.getElementById('stat-int').value,
+                wis: document.getElementById('stat-wis').value,
+                cha: document.getElementById('stat-cha').value
+            };
+        }
+
+        // --- Export: PNG via html2canvas ---
+        async function downloadPNG() {
+            const cardEl = document.getElementById('card-preview');
+            const name = (document.getElementById('field-name').value.trim() || 'card').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+            showToast('Rendering high-res PNG...');
+            try {
+                const canvas = await html2canvas(cardEl, {
+                    scale: 2,
+                    backgroundColor: null,
+                    useCORS: true,
+                    logging: false
+                });
+                const link = document.createElement('a');
+                link.download = `${name}-card-forge.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+                showToast('PNG downloaded!');
+            } catch (err) {
+                console.error(err);
+                showToast('Could not generate PNG. Please try again.');
+            }
+        }
+
+        // --- Export: Roll20 / Markdown Copy ---
+        function copyMarkdown() {
+            const d = getCurrentCardData();
+            let text = `### ${d.name}\n*${d.tag || d.type} • ${d.rarity}*`;
+            if (d.cost || d.req) text += `\n${[d.cost, d.req].filter(Boolean).join(' | ')}`;
+            if (d.type === 'statblock') {
+                text += `\n**AC** ${d.ac} | **HP** ${d.hp} | **Speed** ${d.speed}`;
+                text += `\nSTR ${formatMod(d.str)} | DEX ${formatMod(d.dex)} | CON ${formatMod(d.con)} | INT ${formatMod(d.int)} | WIS ${formatMod(d.wis)} | CHA ${formatMod(d.cha)}`;
+            }
+            if (d.quote) text += `\n> *"${d.quote}"*`;
+            text += `\n\n${d.desc}\n\n— *Forged with Card Forge*`;
+
+            // Use execCommand fallback for maximum iframe compatibility
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                showToast('Roll20 / Markdown copied to clipboard!');
+            } catch (e) {
+                showToast('Failed to copy text.');
+            }
+            document.body.removeChild(ta);
+        }
+
+        // --- Local Deck Persistence (localStorage) ---
+        function getSavedDeck() {
+            try {
+                return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+            } catch {
+                return [];
+            }
+        }
+
+        function saveToDeck() {
+            const deck = getSavedDeck();
+            const card = getCurrentCardData();
+            deck.unshift(card);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(deck));
+            renderDeck();
+            showToast(`"${card.name}" saved to your Local Deck!`);
+        }
+
+        function loadSavedCard(id) {
+            const deck = getSavedDeck();
+            const c = deck.find(item => item.id === id);
+            if (!c) return;
+
+            switchCardType(c.type || 'item');
+            document.getElementById('field-name').value = c.name || '';
+            document.getElementById('field-rarity').value = c.rarity || 'Common';
+            document.getElementById('field-tag').value = c.tag || '';
+            document.getElementById('field-cost').value = c.cost || '';
+            document.getElementById('field-req').value = c.req || '';
+            document.getElementById('field-quote').value = c.quote || '';
+            document.getElementById('field-desc').value = c.desc || '';
+            document.getElementById('field-ac').value = c.ac || '';
+            document.getElementById('field-hp').value = c.hp || '';
+            document.getElementById('field-speed').value = c.speed || '';
+            document.getElementById('stat-str').value = c.str || 10;
+            document.getElementById('stat-dex').value = c.dex || 10;
+            document.getElementById('stat-con').value = c.con || 10;
+            document.getElementById('stat-int').value = c.int || 10;
+            document.getElementById('stat-wis').value = c.wis || 10;
+            document.getElementById('stat-cha').value = c.cha || 10;
+
+            setTheme(c.theme || 'parchment');
+            updatePreview();
+            toggleDeckDrawer(false);
+            showToast(`Loaded "${c.name}" into editor.`);
+        }
+
+        function duplicateSavedCard(id) {
+            const deck = getSavedDeck();
+            const c = deck.find(item => item.id === id);
+            if (!c) return;
+            const copy = { ...c, id: 'card_' + Date.now(), name: c.name + ' (Copy)' };
+            deck.unshift(copy);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(deck));
+            renderDeck();
+            showToast('Card duplicated.');
+        }
+
+        function deleteSavedCard(id) {
+            const deck = getSavedDeck().filter(item => item.id !== id);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(deck));
+            renderDeck();
+            showToast('Card removed from deck.');
+        }
+
+        function renderDeck() {
+            const deck = getSavedDeck();
+            document.getElementById('deck-count-badge').textContent = deck.length;
+            const container = document.getElementById('deck-list');
+
+            if (deck.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-12 px-4 text-slate-500">
+                        <i data-lucide="layers" class="w-10 h-10 mx-auto mb-3 opacity-40"></i>
+                        <p class="text-sm font-medium text-slate-300">Your deck is empty</p>
+                        <p class="text-xs mt-1">Click <strong>Save to Deck</strong> to store cards here for quick reuse.</p>
+                    </div>`;
+                lucide.createIcons();
+                return;
+            }
+
+            const iconMap = { item: '🛡️', feat: '🔥', statblock: '💀' };
+            container.innerHTML = deck.map(c => `
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 hover:border-amber-500/40 transition group">
+                    <div class="flex items-start justify-between gap-2 mb-1">
+                        <div class="font-display font-bold text-sm text-amber-300 truncate">${iconMap[c.type] || '✨'} ${escapeHTML(c.name)}</div>
+                        <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-semibold flex-shrink-0">${escapeHTML(c.rarity)}</span>
+                    </div>
+                    <p class="text-xs text-slate-400 truncate mb-3">${escapeHTML(c.tag || c.type)}</p>
+                    <div class="flex items-center gap-2">
+                        <button onclick="loadSavedCard('${c.id}')" class="flex-1 py-1.5 rounded-lg bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 text-xs font-semibold transition">Load</button>
+                        <button onclick="duplicateSavedCard('${c.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition" title="Duplicate">Copy</button>
+                        <button onclick="deleteSavedCard('${c.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-950/60 hover:bg-rose-900/70 text-rose-300 text-xs transition" title="Delete">Delete</button>
+                    </div>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        // --- Drawer Toggle ---
+        function toggleDeckDrawer(open) {
+            const overlay = document.getElementById('deck-overlay');
+            const drawer = document.getElementById('deck-drawer');
+            if (open) {
+                overlay.classList.remove('hidden');
+                requestAnimationFrame(() => {
+                    overlay.classList.remove('opacity-0');
+                    drawer.classList.remove('translate-x-full');
+                });
+            } else {
+                overlay.classList.add('opacity-0');
+                drawer.classList.add('translate-x-full');
+                setTimeout(() => overlay.classList.add('hidden'), 250);
+            }
+        }
+
+        // --- Toast Notification ---
+        function showToast(msg) {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            el.className = 'bg-slate-800 border border-amber-500/40 text-slate-100 text-xs font-medium px-4 py-2.5 rounded-xl shadow-xl transform translate-y-2 opacity-0 transition-all duration-200 pointer-events-auto';
+            el.textContent = msg;
+            container.appendChild(el);
+            requestAnimationFrame(() => {
+                el.classList.remove('translate-y-2', 'opacity-0');
+            });
+            setTimeout(() => {
+                el.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => el.remove(), 200);
+            }, 2600);
+        }
+    </script>
+</body>
+</html>
